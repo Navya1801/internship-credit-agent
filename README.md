@@ -1,14 +1,10 @@
 # Internship Credit Review Agent
 
+<img align="right" src="./stipend-folder.gif" width="250" alt="A sleepy lavender folder waits for the stipend, then wakes up when the review resumes." />
+
 A learning project that reviews internship offers against a **fictional** university
 credit policy (Northbridge University). All policies, companies and offers in this
 repo are made up.
-
----
-
-<p align="center">
-  <img src="./stipend-folder.gif" width="306" alt="A sleepy lavender folder waits for the stipend, then wakes up when the review resumes.">
-</p>
 
 ## How it works
 
