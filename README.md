@@ -1,6 +1,6 @@
 # Internship Credit Review Agent
 
-<img align="right" src="./stipend-folder.gif" width="250" alt="A sleepy lavender folder wakes up when a reply arrives and the review resumes." />
+<img align="right" src="./owl-review.gif" width="250" alt="A pixel-art owl scans an offer letter, checks three policy rules and stamps it eligible." />
 
 A learning project that reviews internship offers against a **fictional** university
 credit policy (Northbridge University). All policies, companies and offers in this
