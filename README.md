@@ -6,6 +6,24 @@ A learning project that reviews internship offers against a **fictional** univer
 credit policy (Northbridge University). All policies, companies and offers in this
 repo are made up.
 
+## Website preview
+
+The browser demo uses fictional sample offers to show how the reviewer highlights evidence and explains its recommendation.
+
+**Complete offer:** The review sheet marks each rule that passed and shows the evidence behind it.
+
+![Complete offer with highlighted evidence and an Eligible stamp](./credit-review-eligible.png)
+
+**Missing stipend:** The review pauses and asks one question instead of assuming the offer is unpaid.
+
+![Offer with no stipend stated, a Waiting on info stamp, and a button to supply the sample reply](./credit-review-missing.png)
+
+**Two durations:** The reviewer keeps both sources and refers the case for human review.
+
+![Offer letter and HR email with different durations, flagged for human review](./credit-review-conflict.png)
+
+The website also has a **Your offer** tab for pasted text and editable programme rules. That check runs in the browser without calling a language model.
+
 ## How it works
 
 - **The LLM reads, but it doesn't decide.** It pulls claims (duration, hours, stipend,
