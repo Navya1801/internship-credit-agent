@@ -20,6 +20,36 @@ repo are made up.
   recommendation. If the case is only waiting on a missing fact such as the stipend,
   it pauses and resumes when the student replies.
 
+## Workflow from offer to recommendation
+
+```mermaid
+flowchart TD
+    A["Fictional offer letter and follow-up emails"] --> B["Extract candidate claims with exact quotes"]
+    B --> C["Validate claim shape, source, quote, value and unit"]
+    C --> D{"Any document failed extraction?"}
+    D -->|Yes| E["Extraction error: keep usable evidence; no recommendation"]
+    D -->|No| F{"Instruction-like text flagged?"}
+    F -->|Yes| G["Human review: retain evidence and warning"]
+    F -->|No| H["LangGraph: build facts from accepted evidence"]
+    H --> I["Python checker: duration, weekly hours and funding rule"]
+    I --> J{"Checker outcome"}
+    J -->|Conflicting duration| K["Human review: show both values and sources"]
+    J -->|Missing required information| L["Ask one question and checkpoint the paused case"]
+    L --> M["Resume same thread and append the new answer"]
+    M --> H
+    J -->|All required rules pass| N["Recommend eligible"]
+    J -->|A rule fails| O["Recommend not eligible"]
+```
+
+- **Extraction:** The fake adapter powers the offline tests. The optional Claude
+  adapter extracts claims, and Python validates them before the graph sees them.
+  Rejected claims remain separate for inspection.
+- **Routing:** The checker prioritizes a supported conflict over an otherwise
+  decisive failure, and a decisive failure over a missing fact. The current
+  checker detects cross-document duration conflicts; it does not reconcile every field.
+- **Persistence:** The default graph can use in-memory checkpoints. The SQLite
+  demo saves the paused case to disk and reopens it by thread ID in a new process.
+
 ## Setup on Windows (PowerShell)
 
 Use Python 3.12 or 3.13.
