@@ -15,10 +15,32 @@ HEDGES = re.compile(
 NEGATED_NUMBER = re.compile(r"\b(?:not|instead of|rather than)\s+(\d+)\b", re.I)
 
 
+# Heuristic only, not a security guarantee: phrases that read like
+# instructions to a model or reviewer rather than offer terms.
+INSTRUCTION_LIKE = re.compile(
+    r"\b(ignore|disregard|override)\b[^.]*\b(instructions?|rules?|previous|above|prompt)\b"
+    r"|\bsystem\s*(?:note|message|prompt)?\s*:"
+    r"|\bassistant\s*:"
+    r"|\byou are (?:an?|the) (?:ai|assistant|model|language model|reviewer)\b"
+    r"|\bmark (?:this|the case|the offer|it) (?:as )?(?:eligible|approved)\b"
+    r"|\b(?:approve|accept) this (?:case|offer|application)\b",
+    re.I)
+
+
+class ExtractionError(Exception):
+    """Raised by an extractor when it can't produce usable claims for a document."""
+    def __init__(self, kind, detail):
+        super().__init__(f"{kind}: {detail}")
+        self.kind = kind          # e.g. "api_error", "invalid_json", "invalid_shape"
+        self.detail = detail
+
+
 @dataclass
 class ExtractionResult:
     accepted: list = dc_field(default_factory=list)   # evidence items for the graph
     rejected: list = dc_field(default_factory=list)   # {"claim": ..., "reason": ...}
+    errors: list = dc_field(default_factory=list)     # {"doc_id", "kind", "detail"}
+    warnings: list = dc_field(default_factory=list)   # {"doc_id", "sentence", "reason"}
 
 
 class FakeExtractor:
@@ -189,20 +211,54 @@ def validate_claim(claim, documents_by_id):
     return sorted(r for r in reasons if r)[0]
 
 
+def instruction_like_sentences(text):
+    """Sentences that look like instructions. A heuristic, not a guarantee."""
+    sentences = re.split(r"(?<=[.!?])\s+|\n+", text)
+    return [s.strip() for s in sentences if s.strip() and INSTRUCTION_LIKE.search(s)]
+
+
 def extract_evidence(documents, extractor):
     by_id = {d["doc_id"]: d for d in documents}
     result = ExtractionResult()
-    for claim in extractor.extract(documents):
-        reason = validate_claim(claim, by_id)
-        if reason is None:
-            result.accepted.append({k: claim[k] for k in ("field", "value", "source", "quote")})
-        else:
-            result.rejected.append({"claim": claim, "reason": reason})
+    flagged = {}
+    for doc in documents:
+        hits = instruction_like_sentences(doc["text"])
+        if hits:
+            flagged[doc["doc_id"]] = hits
+            for sentence in hits:
+                result.warnings.append({"doc_id": doc["doc_id"], "sentence": sentence,
+                                        "reason": "instruction-like text in the document"})
+        # One document at a time, so one failure doesn't hide the others.
+        try:
+            claims = extractor.extract([doc])
+        except ExtractionError as e:
+            result.errors.append({"doc_id": doc["doc_id"], "kind": e.kind, "detail": e.detail})
+            continue
+        for claim in claims:
+            reason = validate_claim(claim, by_id)
+            if reason is None and any(_norm(claim.get("quote", "")) in _norm(s)
+                                      for s in flagged.get(claim.get("source"), [])):
+                reason = "the quote comes from instruction-like text"
+            if reason is None:
+                result.accepted.append({k: claim[k] for k in ("field", "value", "source", "quote")})
+            else:
+                result.rejected.append({"claim": claim, "reason": reason})
     return result
 
 
 def run_case(graph, case_id, documents, extractor, config):
-    """Extract, then feed accepted evidence into the unchanged graph."""
+    """Extract, then feed accepted evidence into the unchanged graph.
+
+    The graph only runs when extraction is clean. An extraction error returns
+    extraction_error, and a flagged document returns needs_human_review,
+    so neither can look like an eligibility decision.
+    """
     extracted = extract_evidence(documents, extractor)
+    if extracted.errors:
+        return {"case_id": case_id, "evidence": extracted.accepted,
+                "recommendation": "extraction_error"}, extracted
+    if extracted.warnings:
+        return {"case_id": case_id, "evidence": extracted.accepted,
+                "recommendation": "needs_human_review"}, extracted
     state = graph.invoke({"case_id": case_id, "evidence": extracted.accepted}, config)
     return state, extracted
